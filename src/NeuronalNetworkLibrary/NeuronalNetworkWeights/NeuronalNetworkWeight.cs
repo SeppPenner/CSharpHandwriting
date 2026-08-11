@@ -17,6 +17,12 @@ namespace NeuronalNetworkLibrary.NeuronalNetworkWeights;
 public sealed class NeuronalNetworkWeight : IArchiveSerialization
 {
     /// <summary>
+    /// The value. This is a field and not only a property because the back propagation updates it with
+    /// <see cref="Interlocked.CompareExchange(ref double, double, double)"/>, which needs a reference.
+    /// </summary>
+    private double value;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NeuronalNetworkWeight"/> class.
     /// </summary>
     public NeuronalNetworkWeight()
@@ -51,7 +57,11 @@ public sealed class NeuronalNetworkWeight : IArchiveSerialization
     /// <summary>
     /// Gets or sets the value.
     /// </summary>
-    public double Value { get; set; }
+    public double Value
+    {
+        get => this.value;
+        set => this.value = value;
+    }
 
     /// <inheritdoc cref="IArchiveSerialization"/>
     /// <summary>
@@ -61,5 +71,17 @@ public sealed class NeuronalNetworkWeight : IArchiveSerialization
     /// <seealso cref="IArchiveSerialization"/>
     public void Serialize(Archive archive)
     {
+    }
+
+    /// <summary>
+    /// Sets <see cref="Value"/> to <paramref name="newValue"/> if it currently is <paramref name="comparand"/>.
+    /// The back propagation threads share the weights, so the update needs to be atomic.
+    /// </summary>
+    /// <param name="newValue">The new value.</param>
+    /// <param name="comparand">The value that is expected to be the current one.</param>
+    /// <returns>The value before the call, which is <paramref name="comparand"/> if the value was written.</returns>
+    public double CompareExchangeValue(double newValue, double comparand)
+    {
+        return Interlocked.CompareExchange(ref this.value, newValue, comparand);
     }
 }

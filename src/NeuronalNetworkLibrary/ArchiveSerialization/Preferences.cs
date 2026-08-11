@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="Preferences.cs" company="H�mmer Electronics">
+// <copyright file="Preferences.cs" company="Hämmer Electronics">
 //   Copyright (c) All rights reserved.
 // </copyright>
 // <summary>
@@ -115,7 +115,10 @@ public class Preferences
         // "Gradient-Based Learning Applied to Document Recognition" at page 41
         this.micronLimitParameter = 0.10; // since we divide by this, update can never be more than 10x current eta
         this.NumberOfHessianPatterns = 500; // number of patterns used to calculate the diagonal Hessian
-        var path = Directory.GetCurrentDirectory() + "\\Settings.ini";
+
+        // The file is copied next to the executable, so it is looked up there and not in the working
+        // directory, which is whatever directory the program happens to be started from
+        var path = Path.Combine(AppContext.BaseDirectory, "Settings.ini");
         this.iniFile = new IniFile(path);
         this.ReadIniFile();
     }
@@ -240,12 +243,8 @@ public class Preferences
         this.NumberOfItemsTestingLabels = this.Get(section, "Testing labels item count", this.NumberOfItemsTestingLabels);
 
         // These two are basically ignored
-        uint imageCount = 0;
-        imageCount = this.Get(section, "Rows per image", imageCount);
-        this.NumberOfRowImages = imageCount;
-
-        imageCount = this.Get(section, "Columns per image", imageCount);
-        this.NumberOfColumnImages = imageCount;
+        this.NumberOfRowImages = this.Get(section, "Rows per image", this.NumberOfRowImages);
+        this.NumberOfColumnImages = this.Get(section, "Columns per image", this.NumberOfColumnImages);
 
         // Parameters for controlling pattern distortion during back propagation
         section = "Parameters for controlling pattern distortion during back propagation";
@@ -261,11 +260,14 @@ public class Preferences
     /// </summary>
     /// <param name="appName">The application name.</param>
     /// <param name="keyName">The key name.</param>
-    /// <param name="defaultValue">The default value.</param>
+    /// <param name="defaultValue">The default value, returned when the key is missing or unreadable.</param>
     /// <returns>The value.</returns>
     private int Get(string appName, string keyName, int defaultValue)
     {
-        return Convert.ToInt32(this.iniFile.IniReadValue(appName, keyName));
+        var value = this.iniFile.IniReadValue(appName, keyName);
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+                   ? result
+                   : defaultValue;
     }
 
     /// <summary>
@@ -273,23 +275,31 @@ public class Preferences
     /// </summary>
     /// <param name="appName">The application name.</param>
     /// <param name="keyName">The key name.</param>
-    /// <param name="defaultValue">The default value.</param>
+    /// <param name="defaultValue">The default value, returned when the key is missing or unreadable.</param>
     /// <returns>The value.</returns>
     private uint Get(string appName, string keyName, uint defaultValue)
     {
-        return Convert.ToUInt32(this.iniFile.IniReadValue(appName, keyName));
+        var value = this.iniFile.IniReadValue(appName, keyName);
+        return uint.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+                   ? result
+                   : defaultValue;
     }
 
     /// <summary>
-    /// Gets the value as <see cref="double"/>.
+    /// Gets the value as <see cref="double"/>. The values in the ini file use a dot as the decimal
+    /// separator, so they are read with the invariant culture. Reading them with the current culture
+    /// turns 8.0 into 80 on a machine whose culture groups digits with a dot.
     /// </summary>
     /// <param name="appName">The application name.</param>
     /// <param name="keyName">The key name.</param>
-    /// <param name="defaultValue">The default value.</param>
+    /// <param name="defaultValue">The default value, returned when the key is missing or unreadable.</param>
     /// <returns>The value.</returns>
     private double Get(string appName, string keyName, double defaultValue)
     {
-        return Convert.ToDouble(this.iniFile.IniReadValue(appName, keyName));
+        var value = this.iniFile.IniReadValue(appName, keyName);
+        return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+                   ? result
+                   : defaultValue;
     }
 
     /// <summary>
@@ -297,11 +307,14 @@ public class Preferences
     /// </summary>
     /// <param name="appName">The application name.</param>
     /// <param name="keyName">The key name.</param>
-    /// <param name="defaultValue">The default value.</param>
+    /// <param name="defaultValue">The default value, returned when the key is missing or unreadable.</param>
     /// <returns>The value.</returns>
     private byte Get(string appName, string keyName, byte defaultValue)
     {
-        return Convert.ToByte(this.iniFile.IniReadValue(appName, keyName));
+        var value = this.iniFile.IniReadValue(appName, keyName);
+        return byte.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+                   ? result
+                   : defaultValue;
     }
 
     /// <summary>
@@ -309,11 +322,12 @@ public class Preferences
     /// </summary>
     /// <param name="appName">The application name.</param>
     /// <param name="keyName">The key name.</param>
-    /// <param name="defaultValue">The default value.</param>
+    /// <param name="defaultValue">The default value, returned when the key is missing.</param>
     /// <returns>The value.</returns>
     private string Get(string appName, string keyName, string defaultValue)
     {
-        return this.iniFile.IniReadValue(appName, keyName);
+        var value = this.iniFile.IniReadValue(appName, keyName);
+        return string.IsNullOrEmpty(value) ? defaultValue : value;
     }
 
     /// <summary>
@@ -321,10 +335,11 @@ public class Preferences
     /// </summary>
     /// <param name="appName">The application name.</param>
     /// <param name="keyName">The key name.</param>
-    /// <param name="defaultValue">The default value.</param>
+    /// <param name="defaultValue">The default value, returned when the key is missing or unreadable.</param>
     /// <returns>The value.</returns>
     private bool Get(string appName, string keyName, bool defaultValue)
     {
-        return Convert.ToBoolean(this.iniFile.IniReadValue(appName, keyName));
+        var value = this.iniFile.IniReadValue(appName, keyName);
+        return bool.TryParse(value, out var result) ? result : defaultValue;
     }
 }

@@ -226,9 +226,8 @@ public sealed class NeuronalNetworkLayer : IArchiveSerialization
                 var epsilon = etaLearningRate / divisor;
                 var oldValue = this.Weights[jj].Value;
                 var newValue = oldValue - (epsilon * weightsErrorList[jj]);
-                var currentWeightValue = this.Weights[jj].Value;
 
-                while (Math.Abs(oldValue - Interlocked.CompareExchange(ref currentWeightValue, newValue, oldValue)) > 0.00000000000000000001)
+                while (Math.Abs(oldValue - this.Weights[jj].CompareExchangeValue(newValue, oldValue)) > 0.00000000000000000001)
                 {
                     // Another thread must have modified the weight.
                     // Obtain its new value, adjust it, and try again

@@ -35,11 +35,6 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
     private readonly HighPerformanceTimer highPerformanceTimer;
 
     /// <summary>
-    /// The mutexes.
-    /// </summary>
-    private readonly List<Mutex> mutexes;
-
-    /// <summary>
     /// The database.
     /// </summary>
     private readonly NeuronalNetworkDatabase database;
@@ -113,7 +108,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
         this.mainForm = mainForm;
         this.eventStop = eventStop;
         this.eventStopped = eventStopped;
-        this.mutexes = mutexes;
+        this.SetMutexes(mutexes);
         this.recognitions = 0;
         this.nextPattern = 0;
         this.needHessian = true;
@@ -195,7 +190,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
         // Prepare for training
         while (true)
         {
-            this.mutexes[3].WaitOne();
+            this.Mutexes[3].WaitOne();
 
             if (this.nextPattern == 0)
             {
@@ -243,7 +238,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
             targetOutputVector[label] = 1.0;
 
             // Now back propagate
-            this.mutexes[3].ReleaseMutex();
+            this.Mutexes[3].ReleaseMutex();
 
             this.BackPropagateNeuronalNetwork(
                 inputVector,
@@ -254,7 +249,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
                 memorizedNeuronOutputs,
                 this.DistortTrainingPatterns);
 
-            this.mutexes[3].WaitOne();
+            this.Mutexes[3].WaitOne();
 
             // Calculate error for this pattern and post it to the HWND so it can calculate a running estimate of MSE
             var localDmse = 0.0;
@@ -352,11 +347,11 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
 
                 // Inform main thread that this thread stopped
                 this.eventStopped.Set();
-                this.mutexes[3].ReleaseMutex();
+                this.Mutexes[3].ReleaseMutex();
                 return;
             }
 
-            this.mutexes[3].ReleaseMutex();
+            this.Mutexes[3].ReleaseMutex();
         }
     }
 
@@ -379,7 +374,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
 
         var targetOutputVector = new double[10];
         var actualOutputVector = new double[10];
-        this.mutexes[1].WaitOne();
+        this.Mutexes[1].WaitOne();
 
         for (var i = 0; i < 841; i++)
         {
@@ -482,6 +477,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
 
             // Inform main thread that this thread stopped
             this.eventStopped.Set();
+            this.Mutexes[1].ReleaseMutex();
             return;
         }
 
@@ -492,7 +488,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
             this.mainForm.Invoke(this.mainForm.DelegateAddObject, 3, "Calculation of Hessian...completed");
         }
         
-        this.mutexes[1].ReleaseMutex();
+        this.Mutexes[1].ReleaseMutex();
     }
 
     /// <summary>
@@ -521,7 +517,7 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
 
         // Function to back propagate through the neuronal net. 
         // Determine if it's time to adjust the learning rate
-        this.mutexes[2].WaitOne();
+        this.Mutexes[2].WaitOne();
 
         if (this.backProperties % this.AfterEveryNBackProperties == 0 && this.backProperties != 0)
         {
@@ -554,12 +550,12 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
             this.database.RandomizePatternSequence();
         }
 
-        this.mutexes[2].ReleaseMutex();
+        this.Mutexes[2].ReleaseMutex();
 
         // Forward calculate through the neuronal network
         this.CalculateNeuronalNetwork(inputVector, inputCount, actualOutputVector, outputCount, memorizedNeuronOutputs, distort);
 
-        this.mutexes[2].WaitOne();
+        this.Mutexes[2].WaitOne();
 
         // Calculate error in the output of the neuronal network
         // note that this code duplicates that found in many other places, and it's probably sensible to 
@@ -575,25 +571,14 @@ public class NeuronalNetworkTrainPatterns : NeuronalNetworkForwardPropagation
 
         var worthWhileBackPropagate = !(localDmse <= 0.10 * this.EstimatedCurrentMse);
 
-        if (worthWhileBackPropagate && memorizedNeuronOutputs == null)
-        {
-            // The caller has not provided a place to store neuron outputs, so we need to
-            // back propagate now, while the neuronal net is still captured. Otherwise, another thread
-            // might come along and call CalculateNeuronalNetwork(), which would entirely change the neuron
-            // outputs and thereby inject errors into back propagation 
-            this.NeuronalNetwork.BackPropagate(actualOutputVector, targetOutputVector, outputCount, null);
-            return;
-        }
-
-        // If we have reached here, then the mutex for the neuronal net has been released for other 
-        // threads. The caller must have provided a place to store neuron outputs, which we can 
-        // use to back propagate, even if other threads call CalculateNeuronalNetwork() and change the outputs
+        // The caller always provides a place to store the neuron outputs, which we can use to back
+        // propagate, even if other threads call CalculateNeuronalNetwork() and change the outputs
         // of the neurons
         if (worthWhileBackPropagate)
         {
             this.NeuronalNetwork.BackPropagate(actualOutputVector, targetOutputVector, outputCount, memorizedNeuronOutputs);
         }
 
-        this.mutexes[2].ReleaseMutex();
+        this.Mutexes[2].ReleaseMutex();
     }
 }

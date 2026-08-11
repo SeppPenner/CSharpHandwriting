@@ -17,7 +17,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
     /// <summary>
     /// The main form.
     /// </summary>
-    private readonly MainForm mainForm = new();
+    private readonly MainForm mainForm;
 
     /// <summary>
     /// The stop event.
@@ -33,11 +33,6 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
     /// The high performance timer.
     /// </summary>
     private readonly HighPerformanceTimer highPerformanceTimer;
-
-    /// <summary>
-    /// The mutexes.
-    /// </summary>
-    private readonly List<Mutex> mutexes = new();
 
     /// <summary>
     /// The database.
@@ -88,7 +83,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
         this.Preferences = preferences;
         this.GetGaussianKernel(preferences.ElasticSigma);
         this.database = testingSet;
-        this.mutexes = mutexes;
+        this.SetMutexes(mutexes);
     }
 
     /// <summary>
@@ -114,7 +109,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
         this.Preferences = preferences;
         this.GetGaussianKernel(preferences.ElasticSigma);
         this.database = null;
-        this.mutexes = mutexes;
+        this.SetMutexes(mutexes);
     }
 
     /// <summary>
@@ -153,7 +148,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
 
         while (this.nextPattern < patternNumber)
         {
-            this.mutexes[1].WaitOne();
+            this.Mutexes[1].WaitOne();
 
             var grayLevels = new byte[this.Preferences.NumberOfRowImages * this.Preferences.NumberOfColumnImages];
             this.database.ImagePatterns[(int)this.nextPattern].Pattern.CopyTo(grayLevels, 0);
@@ -247,12 +242,12 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
 
                 // Inform main thread that this thread stopped
                 this.eventStopped?.Set();
-                this.mutexes[1].ReleaseMutex();
+                this.Mutexes[1].ReleaseMutex();
                 return;
             }
 
             this.nextPattern++;
-            this.mutexes[1].ReleaseMutex();
+            this.Mutexes[1].ReleaseMutex();
         }
 
         {
@@ -302,7 +297,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
         this.nextPattern = 0;
         this.number = 0;
 
-        this.mutexes[1].WaitOne();
+        this.Mutexes[1].WaitOne();
 
         if (this.nextPattern == 0)
         {
@@ -369,7 +364,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
         }
 
         // Check if thread is cancelled
-        this.mutexes[1].ReleaseMutex();
+        this.Mutexes[1].ReleaseMutex();
     }
 
     /// <summary>
@@ -401,7 +396,7 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
 
         var memorizedNeuronOutputs = new NeuronalNetworkNeuronOutputsList();
 
-        this.mutexes[1].WaitOne();
+        this.Mutexes[1].WaitOne();
 
         if (this.nextPattern == 0)
         {
@@ -463,6 +458,6 @@ public class NeuronalNetworkTestPatterns : NeuronalNetworkForwardPropagation
         }
 
         // Check if thread is cancelled
-        this.mutexes[1].ReleaseMutex();
+        this.Mutexes[1].ReleaseMutex();
     }
 }

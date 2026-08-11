@@ -45,9 +45,9 @@ public class NeuronalNetworkForwardPropagation
     private readonly double[] verticalDistortion;
 
     /// <summary>
-    /// The mutexes.
+    /// The number of mutexes this class and its subclasses index into.
     /// </summary>
-    private readonly List<Mutex> mutexes = new();
+    private const int MutexCount = 4;
 
     /// <summary>
     /// The high performance timer.
@@ -62,7 +62,7 @@ public class NeuronalNetworkForwardPropagation
         this.CurrentPatternIndex = 0;
         this.DataReady = false;
         this.NeuronalNetwork = null;
-        this.mutexes = new List<Mutex>(4);
+        this.Mutexes = CreateMutexes();
         this.highPerformanceTimer = new HighPerformanceTimer();
         this.numberOfColumns = 29;
         this.numberOfRows = 29;
@@ -97,6 +97,13 @@ public class NeuronalNetworkForwardPropagation
     protected bool DataReady { get; set; }
 
     /// <summary>
+    /// Gets or sets the mutexes that guard the neuronal network, the database and the back propagation
+    /// bookkeeping. Index 0 guards the network itself and is used by <see cref="CalculateNeuronalNetwork"/>,
+    /// the remaining ones are used by the subclasses.
+    /// </summary>
+    protected List<Mutex> Mutexes { get; private set; }
+
+    /// <summary>
     /// Gets the current ETA.
     /// </summary>
     /// <returns>The current ETA.</returns>
@@ -116,6 +123,22 @@ public class NeuronalNetworkForwardPropagation
     }
 
     /// <summary>
+    /// Takes over the mutexes of the caller. Missing entries are filled up, because the subclasses
+    /// index into the list up to <see cref="MutexCount"/> entries and an incomplete list would throw
+    /// on the first calculation.
+    /// </summary>
+    /// <param name="mutexes">The mutexes of the caller.</param>
+    protected void SetMutexes(List<Mutex> mutexes)
+    {
+        this.Mutexes = mutexes;
+
+        while (this.Mutexes.Count < MutexCount)
+        {
+            this.Mutexes.Add(new Mutex());
+        }
+    }
+
+    /// <summary>
     /// Gets the Gaussian sigma.
     /// </summary>
     /// <param name="elasticSigma">The elastic sigma.</param>
@@ -132,7 +155,8 @@ public class NeuronalNetworkForwardPropagation
         {
             for (var row = 0; row < 21; ++row)
             {
-                this.gaussianKernel[row, col] = twoPiSigma * Math.Exp(-1 * ((((row - FieldSize) * (row - FieldSize)) + ((col - FieldSize) * ((col - FieldSize)) * twoSigmaSquared))));
+                // twoSigmaSquared scales the whole squared distance, not only the column part of it
+                this.gaussianKernel[row, col] = twoPiSigma * Math.Exp(-1 * ((((row - FieldSize) * (row - FieldSize)) + ((col - FieldSize) * (col - FieldSize))) * twoSigmaSquared));
             }
         }
     }
@@ -151,7 +175,9 @@ public class NeuronalNetworkForwardPropagation
         // Wrapper function for neuronal network's Calculate() function, needed because the neuronal network is a protected member
         // Waits on the neuronal net mutex (using the CAutoMutex object, which automatically releases the
         // mutex when it goes out of scope) so as to restrict access to one thread at a time
-        this.mutexes[0].WaitOne();
+        this.Mutexes[0].WaitOne();
+
+        try
         {
             if (distort)
             {
@@ -161,8 +187,10 @@ public class NeuronalNetworkForwardPropagation
 
             this.NeuronalNetwork?.Calculate(inputVector, inputCount, outputVector, outputCount, outputList);
         }
-
-        this.mutexes[0].ReleaseMutex();
+        finally
+        {
+            this.Mutexes[0].ReleaseMutex();
+        }
     }
 
     /// <summary>
@@ -395,5 +423,21 @@ public class NeuronalNetworkForwardPropagation
                     - ((fieldSize - row) * (cosAngle - 1)) + ((column - fieldSize) * sinAngle);
             }
         }
+    }
+
+    /// <summary>
+    /// Creates the mutexes used when the caller does not supply any.
+    /// </summary>
+    /// <returns>A list of <see cref="MutexCount"/> mutexes.</returns>
+    private static List<Mutex> CreateMutexes()
+    {
+        var mutexes = new List<Mutex>(MutexCount);
+
+        for (var i = 0; i < MutexCount; i++)
+        {
+            mutexes.Add(new Mutex());
+        }
+
+        return mutexes;
     }
 }

@@ -155,7 +155,7 @@ public sealed class NeuronalNetwork : IArchiveSerialization
 
             for (var ii = 0; ii < layer.Neurons.Count; ++ii)
             {
-                layerOut.Add(ii);
+                layerOut.Add(layer.Neurons[ii].Output);
             }
 
             outputList.Add(layerOut);

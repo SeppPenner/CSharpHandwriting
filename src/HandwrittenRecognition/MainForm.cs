@@ -15,6 +15,11 @@ namespace HandwrittenRecognition;
 public partial class MainForm : DelegateForm
 {
     /// <summary>
+    /// The number of mutexes the pattern classes index into.
+    /// </summary>
+    private const int MutexCount = 4;
+
+    /// <summary>
     /// The testing thread stop event.
     /// </summary>
     private readonly ManualResetEvent testingThreadStop;
@@ -182,7 +187,7 @@ public partial class MainForm : DelegateForm
                 // Wait when thread  will stop or finish
                 foreach (var thread in threads)
                 {
-                    while (thread.IsAlive || thread.IsAlive)
+                    while (thread.IsAlive)
                     {
                         // We cannot use here infinite wait because our thread
                         // makes synchronous calls to main form, this will cause deadlock.
@@ -207,6 +212,23 @@ public partial class MainForm : DelegateForm
             MessageBox.Show(ex.ToString());
             return false;
         }
+    }
+
+    /// <summary>
+    /// Creates the mutexes that the pattern classes need. Index 0 guards the neuronal network, index 1
+    /// the database, index 2 the back propagation bookkeeping and index 3 the pattern feeding.
+    /// </summary>
+    /// <returns>The mutexes.</returns>
+    private static List<Mutex> CreateMutexes()
+    {
+        var mutexes = new List<Mutex>(MutexCount);
+
+        for (var i = 0; i < MutexCount; i++)
+        {
+            mutexes.Add(new Mutex());
+        }
+
+        return mutexes;
     }
 
     /// <summary>
@@ -554,14 +576,7 @@ public partial class MainForm : DelegateForm
     /// <param name="index">The index.</param>
     private void ImagePatternRecognition(int index)
     {
-        var mutexes = new List<Mutex>(2);
-
-        for (var i = 0; i < 2; i++)
-        {
-            var mutex = new Mutex();
-            mutexes.Add(mutex);
-        }
-
+        var mutexes = CreateMutexes();
         var testPatterns = new NeuronalNetworkTestPatterns(
             this.neuronalNetwork,
             this.database,
@@ -722,13 +737,7 @@ public partial class MainForm : DelegateForm
         this.trainingDatabase.RandomizePatternSequence();
 
         // Clear the mutexes before run threads.
-        var mutexes = new List<Mutex>(2);
-
-        for (var i = 0; i < 4; i++)
-        {
-            var mutex = new Mutex();
-            mutexes.Add(mutex);
-        }
+        var mutexes = CreateMutexes();
 
         // Create the neuronal network
         try
@@ -913,7 +922,7 @@ public partial class MainForm : DelegateForm
             return;
         }
 
-        var mutexes = new List<Mutex>(2);
+        var mutexes = CreateMutexes();
         var numberOfThreads = (int)this.numericUpDownThreads.Value;
         NeuronalNetworkTestPatterns testingPatterns;
         var neuronalNetworkLocal = new NeuronalNetwork();
@@ -988,12 +997,6 @@ public partial class MainForm : DelegateForm
         }
 
         this.listBox2.Items.Clear();
-        for (var i = 0; i < 2; i++)
-        {
-            var mutex = new Mutex();
-            mutexes.Add(mutex);
-        }
-
         this.testingThreadStop.Reset();
         this.testingThreadStopped.Reset();
         this.testingThreads = new List<Thread>(2);
@@ -1071,7 +1074,7 @@ public partial class MainForm : DelegateForm
         }
         else
         {
-            this.database = this.testingDatabase;
+            this.database = this.trainingDatabase;
             this.databaseReady = this.trainingDataReady;
             this.currentPattern = 0;
         }

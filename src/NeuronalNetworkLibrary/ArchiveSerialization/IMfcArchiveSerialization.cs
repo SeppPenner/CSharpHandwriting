@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------------------
-// <copyright file="IMfcArchiveSerialization.cs" company="H�mmer Electronics">
+// <copyright file="IMfcArchiveSerialization.cs" company="Hämmer Electronics">
 //   Copyright (c) All rights reserved.
 // </copyright>
 // <summary>
