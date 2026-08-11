@@ -1,5 +1,6 @@
 # Change history
 
+* **Version 1.0.7.0 (2026-08-11)** : Updated Nuget packages, moved to Net 10.0, fixed the crash in the recognition and training runs, fixed the memorized neuron outputs, the weight update, the Gaussian kernel, the reading of the settings file and the selection of the training database.
 * **Version 1.0.6.0 (2025-01-07)** : Updated Nuget packages, added audit mode, moved to Net9.0.
 * **Version 1.0.5.0 (2024-01-02)** : Updated nuget packages, moved to Net 8.0.
 * **Version 1.0.4.0 (2022-11-21)** : Updated nuget packages, moved to Net 7.0.
